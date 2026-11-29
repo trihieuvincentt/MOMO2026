@@ -48,16 +48,17 @@ class EvidenceFusionService:
                     severity="medium",
                     score=points,
                 ))
-            if visual.sensitive_data_requested:
-                points = min(20, 8 + len(visual.sensitive_data_requested) * 4)
-                score += points
-                reasons.append(FusionReason(
-                    description=f"The visual analysis identified sensitive fields: {', '.join(visual.sensitive_data_requested)}.",
-                    evidence_source="visual_analysis",
-                    severity="high",
-                    score=points,
-                ))
             limitations.append("Visual similarity alone is not proof of phishing.")
+
+        if visual and visual.status == "success" and visual.sensitive_data_requested:
+            points = min(20, 8 + len(visual.sensitive_data_requested) * 4)
+            score += points
+            reasons.append(FusionReason(
+                description=f"The visual analysis identified sensitive fields: {', '.join(visual.sensitive_data_requested)}.",
+                evidence_source="visual_analysis",
+                severity="high",
+                score=points,
+            ))
 
         if content is None:
             unknowns.append("Rendered website content was not available.")

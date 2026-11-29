@@ -36,6 +36,22 @@ def test_fusion_raises_risk_from_independent_evidence_sources():
     assert any("domain" in reason.description.lower() for reason in result.reasons)
 
 
+def test_sensitive_visual_fields_are_scored_without_visual_indicators():
+    visual = VisualAnalysisResult(
+        status="success",
+        site_type="gambling",
+        detected_brands=[],
+        indicators=[],
+        sensitive_data_requested=["username", "password"],
+    )
+
+    result = EvidenceFusionService().fuse(visual=visual, content=None, links=None)
+
+    assert result.score == 16
+    assert result.category == "caution"
+    assert any("username" in reason.description and "password" in reason.description for reason in result.reasons)
+
+
 def test_visual_only_never_becomes_definitive_high_risk():
     visual = VisualAnalysisResult(
         status="success",
