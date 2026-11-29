@@ -75,7 +75,7 @@ Do not use a real banking, login, payment or personal account URL as a test targ
 ## Demo configuration and operational limits
 
 - The website route has an in-process sliding-window limit of 20 requests per peer per 60 seconds.
-- At most two website analyses run concurrently per process; a saturated process returns HTTP 429 with `Retry-After`.
+- At most one website analysis runs concurrently per process; a saturated process returns HTTP 429 with `Retry-After`.
 - These limits are per process, not distributed across multiple Render instances. If scaling beyond one instance, use a shared rate limiter/queue before increasing traffic.
 - Use HTTPS for public access.
 - Keep Gemini and reputation credentials backend-only; configure them only after approving live-provider spend.
