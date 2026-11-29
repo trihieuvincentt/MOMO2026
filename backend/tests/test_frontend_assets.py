@@ -13,3 +13,6 @@ def test_frontend_contains_conversation_screenshot_workflow():
     assert "analyze-screenshot" in js
     assert "detected_urls" in js
     assert "website_investigations" in js
+    assert "Homepage visual analysis" in js
+    assert "detected_brands" in js
+    assert "sensitive_data_requested" in js

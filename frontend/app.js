@@ -90,7 +90,15 @@ function renderConversationResult(data) {
   const websiteHtml = websites.map((item) => {
     const result = item.result || {};
     const fusion = result.fusion || {};
-    return `<div class="finding"><strong>${escapeHtml(item.url)} · ${escapeHtml(fusion.category || 'unknown')} · ${escapeHtml(fusion.score ?? 0)}/100</strong><small>${escapeHtml((fusion.reasons || []).map((reason) => reason.description).join(' ') || 'Website investigation completed.')}</small></div>`;
+    const visual = result.visual || {};
+    const visualIndicators = Array.isArray(visual.indicators) ? visual.indicators.map((indicator) => `<div class="finding"><strong>${escapeHtml(indicator.category || 'visual indicator')} · ${Math.round(Number(indicator.confidence || 0) * 100)}%</strong><small>${escapeHtml(indicator.description || '')}</small></div>`).join('') : '';
+    const visualForms = Array.isArray(visual.forms) ? visual.forms.map((form) => `<li>${escapeHtml(form.purpose || 'form')}: ${escapeHtml((form.fields || []).join(', '))}</li>`).join('') : '';
+    const visualSensitive = Array.isArray(visual.sensitive_data_requested) && visual.sensitive_data_requested.length ? `<p>Sensitive fields visually identified: ${escapeHtml(visual.sensitive_data_requested.join(', '))}</p>` : '';
+    const visualLimitations = Array.isArray(visual.limitations) ? visual.limitations.map((limitation) => `<li>${escapeHtml(limitation)}</li>`).join('') : '';
+    const visualHtml = visual.status === 'success'
+      ? `<p>Status: ${escapeHtml(visual.status)} · Site type: ${escapeHtml(visual.site_type || 'unknown')} · Detected brands: ${escapeHtml((visual.detected_brands || []).join(', ') || 'none')}</p>${visualForms ? `<ul>${visualForms}</ul>` : ''}${visualSensitive}${visualIndicators || '<p>No visual indicators returned.</p>'}${visualLimitations ? `<ul>${visualLimitations}</ul>` : ''}`
+      : `<p>Visual analysis ${escapeHtml(visual.status || 'unavailable')}. ${escapeHtml((visual.limitations || []).join(' '))}</p>`;
+    return `<div class="finding"><strong>${escapeHtml(item.url)} · ${escapeHtml(fusion.category || 'unknown')} · ${escapeHtml(fusion.score ?? 0)}/100</strong><small>${escapeHtml((fusion.reasons || []).map((reason) => reason.description).join(' ') || 'Website investigation completed.')}</small><div class="result-section"><h4>Homepage visual analysis</h4>${visualHtml}</div></div>`;
   }).join('') || '<p>No linked website investigations were completed.</p>';
   const limitations = (data.limitations || []).map((item) => `<li>${escapeHtml(item)}</li>`).join('');
   const indicatorHtml = (data.indicators || []).map((item) => `<div class="finding"><strong>${escapeHtml(item.category || 'indicator')} · ${Math.round(Number(item.confidence || 0) * 100)}%</strong><small>${escapeHtml(item.description || '')} · messages: ${escapeHtml((item.message_indexes || []).join(', '))}</small></div>`).join('') || '<p>No visual conversation indicators returned.</p>';
