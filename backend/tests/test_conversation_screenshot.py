@@ -67,6 +67,33 @@ def test_service_preserves_message_findings_and_isolates_website_failures():
     assert "provider details" not in str(report)
 
 
+def test_service_adds_high_caution_assessment_for_unsolicited_gambling_login_link():
+    extraction_result = SimpleNamespace(
+        status="success",
+        messages=[SimpleNamespace(index=0, sender="Person A", text="Visit https://example.com/", urls=[])],
+        indicators=[
+            SimpleNamespace(category="unsolicited_link", description="Unsolicited link", confidence=0.85, message_indexes=[0]),
+            SimpleNamespace(category="social_engineering_lure", description="Click lure", confidence=0.8, message_indexes=[0]),
+        ],
+        limitations=[],
+    )
+
+    report = ConversationScreenshotService(
+        website_analyze=lambda url: {
+            "fusion": {"category": "caution", "score": 16},
+            "visual": {
+                "status": "success",
+                "site_type": "gambling",
+                "sensitive_data_requested": ["username", "password"],
+            },
+        }
+    ).analyze(extraction_result)
+
+    assert report["overall_assessment"] == "high_caution"
+    assert "credentials" in report["action_warning"].lower()
+    assert report["website_investigations"][0]["overall_assessment"] == "high_caution"
+
+
 def test_service_does_not_analyze_when_extraction_is_degraded():
     calls = []
     degraded = extraction(["https://example.com/"])

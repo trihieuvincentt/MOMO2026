@@ -43,10 +43,14 @@ class ConversationScreenshotService:
             "website_investigations": [],
             "limitations": list(extraction.limitations),
             "provider_status": extraction.status,
+            "overall_assessment": "insufficient_context",
+            "action_warning": "Do not open links or enter sensitive information until the sender and destination are independently verified.",
         }
         if extraction.status != "success":
             report["limitations"].append("Conversation extraction was unavailable; linked URLs were not analyzed.")
             return report
+
+        indicators = report["indicators"]
 
         unique = {}
         for raw_url, message_index in candidates:
@@ -84,11 +88,49 @@ class ConversationScreenshotService:
                 report["detected_urls"].append({**entry, "status": result_status})
                 report["website_investigations"].append({"url": entry["url"], "message_indexes": entry["message_indexes"], "status": result_status, "result": result})
             else:
+                assessment, warning = self._assessment(result, indicators)
                 report["detected_urls"].append({**entry, "status": "analyzed"})
-                report["website_investigations"].append({"url": entry["url"], "message_indexes": entry["message_indexes"], "status": "analyzed", "result": result})
+                report["website_investigations"].append({
+                    "url": entry["url"],
+                    "message_indexes": entry["message_indexes"],
+                    "status": "analyzed",
+                    "overall_assessment": assessment,
+                    "action_warning": warning,
+                    "result": result,
+                })
+        assessed_investigations = [
+            item for item in report["website_investigations"]
+            if item.get("overall_assessment")
+        ]
+        if assessed_investigations:
+            assessments = [item["overall_assessment"] for item in assessed_investigations]
+            report["overall_assessment"] = max(assessments, key=self._assessment_rank)
+            report["action_warning"] = next(
+                item["action_warning"] for item in assessed_investigations
+                if item["overall_assessment"] == report["overall_assessment"]
+            )
         if len(unique) > MAX_URLS_PER_SCREENSHOT:
             report["limitations"].append("Some valid URLs were skipped because the maximum is 3 URLs per image.")
         return report
+
+    @staticmethod
+    def _assessment(result: dict, indicators: list[dict]) -> tuple[str, str]:
+        result = result if isinstance(result, dict) else {}
+        visual = result.get("visual") or {}
+        fusion = result.get("fusion") or {}
+        categories = {str(item.get("category", "")).lower() for item in indicators}
+        gambling = str(visual.get("site_type", "")).lower() == "gambling"
+        sensitive = bool(visual.get("sensitive_data_requested"))
+        contextual_link = bool(categories & {"unsolicited_link", "social_engineering_lure", "suspicious_link"})
+        if gambling and sensitive and contextual_link:
+            return "high_caution", "This destination appears to request sensitive credentials in a gambling context reached through a suspicious conversation. Do not open it or enter credentials, OTPs, or payment information."
+        if sensitive or contextual_link or str(fusion.get("category", "")) in {"caution", "elevated_risk", "high_risk"}:
+            return "caution", "Verify the sender and destination independently before opening this link or entering credentials, OTPs, or payment information."
+        return "no_known_signal", "No specific warning was confirmed, but independently verify the destination before entering sensitive information."
+
+    @staticmethod
+    def _assessment_rank(value: str | None) -> int:
+        return {"no_known_signal": 0, "caution": 1, "high_caution": 2}.get(value or "", -1)
 
     @staticmethod
     def _url_candidates(text: str, declared_urls: list[str]) -> list[str]:

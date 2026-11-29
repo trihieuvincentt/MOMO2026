@@ -16,3 +16,5 @@ def test_frontend_contains_conversation_screenshot_workflow():
     assert "Homepage visual analysis" in js
     assert "detected_brands" in js
     assert "sensitive_data_requested" in js
+    assert "overall_assessment" in js
+    assert "action_warning" in js
