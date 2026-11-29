@@ -127,6 +127,25 @@ def test_service_normalizes_human_readable_indicator_categories_for_assessment()
     assert report["website_investigations"][0]["overall_assessment"] == "high_caution"
 
 
+def test_service_marks_sensitive_site_categories_high_caution_with_credentials_and_suspicious_link():
+    for site_type in ("banking", "crypto", "government", "email"):
+        extraction_result = SimpleNamespace(
+            status="success",
+            messages=[SimpleNamespace(index=0, sender="Person A", text="Visit https://example.com/", urls=[])],
+            indicators=[SimpleNamespace(category="Suspicious Link", description="Suspicious link", confidence=0.9, message_indexes=[0])],
+            limitations=[],
+        )
+        report = ConversationScreenshotService(
+            website_analyze=lambda url, category=site_type: {
+                "fusion": {"category": "caution", "score": 16},
+                "visual": {"status": "success", "site_type": category, "sensitive_data_requested": ["password"]},
+            }
+        ).analyze(extraction_result)
+
+        assert report["overall_assessment"] == "high_caution"
+
+
+def test_service_does_not_analyze_when_extraction_is_degraded():
     calls = []
     degraded = extraction(["https://example.com/"])
     degraded.status = "unavailable"

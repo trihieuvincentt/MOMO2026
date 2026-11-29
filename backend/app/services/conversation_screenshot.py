@@ -118,11 +118,11 @@ class ConversationScreenshotService:
         visual = result.get("visual") or {}
         fusion = result.get("fusion") or {}
         categories = {ConversationScreenshotService._normalize_indicator_category(item.get("category", "")) for item in indicators}
-        gambling = str(visual.get("site_type", "")).lower() == "gambling"
+        sensitive_site = str(visual.get("site_type", "")).lower() in {"gambling", "banking", "crypto", "government", "email"}
         sensitive = bool(visual.get("sensitive_data_requested"))
         contextual_link = bool(categories & {"unsolicited_link", "social_engineering_lure", "suspicious_link"})
-        if gambling and sensitive and contextual_link:
-            return "high_caution", "This destination appears to request sensitive credentials in a gambling context reached through a suspicious conversation. Do not open it or enter credentials, OTPs, or payment information."
+        if sensitive_site and sensitive and contextual_link:
+            return "high_caution", "This destination appears to request sensitive credentials in a sensitive service context reached through a suspicious conversation. Do not open it or enter credentials, OTPs, or payment information."
         if sensitive or contextual_link or str(fusion.get("category", "")) in {"caution", "elevated_risk", "high_risk"}:
             return "caution", "Verify the sender and destination independently before opening this link or entering credentials, OTPs, or payment information."
         return "no_known_signal", "No specific warning was confirmed, but independently verify the destination before entering sensitive information."
