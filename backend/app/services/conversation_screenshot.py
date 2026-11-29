@@ -117,7 +117,7 @@ class ConversationScreenshotService:
         result = result if isinstance(result, dict) else {}
         visual = result.get("visual") or {}
         fusion = result.get("fusion") or {}
-        categories = {str(item.get("category", "")).lower() for item in indicators}
+        categories = {ConversationScreenshotService._normalize_indicator_category(item.get("category", "")) for item in indicators}
         gambling = str(visual.get("site_type", "")).lower() == "gambling"
         sensitive = bool(visual.get("sensitive_data_requested"))
         contextual_link = bool(categories & {"unsolicited_link", "social_engineering_lure", "suspicious_link"})
@@ -126,6 +126,15 @@ class ConversationScreenshotService:
         if sensitive or contextual_link or str(fusion.get("category", "")) in {"caution", "elevated_risk", "high_risk"}:
             return "caution", "Verify the sender and destination independently before opening this link or entering credentials, OTPs, or payment information."
         return "no_known_signal", "No specific warning was confirmed, but independently verify the destination before entering sensitive information."
+
+    @staticmethod
+    def _normalize_indicator_category(value: str) -> str:
+        normalized = re.sub(r"[^a-z0-9]+", "_", str(value).strip().lower()).strip("_")
+        aliases = {
+            "social_engineering": "social_engineering_lure",
+            "suspicious_domain": "suspicious_link",
+        }
+        return aliases.get(normalized, normalized)
 
     @staticmethod
     def _assessment_rank(value: str | None) -> int:
