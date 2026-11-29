@@ -59,3 +59,32 @@ def test_conversation_upload_rejects_invalid_image_before_extractor(monkeypatch)
 
     assert response.status_code == 422
     assert called == []
+
+
+def test_conversation_upload_rejects_misleading_declared_media_type(monkeypatch):
+    called = []
+    monkeypatch.setattr(conversations_routes, "get_conversation_components", lambda: called.append(True))
+    response = client.post(
+        "/api/v1/conversations/analyze-screenshot",
+        files={"image": ("chat.png", png_bytes(), "image/jpeg")},
+    )
+
+    assert response.status_code == 422
+    assert called == []
+
+
+def test_malformed_gemini_extraction_returns_degraded_report(monkeypatch):
+    class Extractor:
+        def extract(self, image_bytes, **kwargs):
+            raise ValueError("Gemini conversation response was not structured JSON")
+
+    class Service:
+        def analyze(self, extraction):
+            return {"status": "degraded", "limitations": extraction.limitations, "website_investigations": []}
+
+    monkeypatch.setattr(conversations_routes, "get_conversation_components", lambda: (Extractor(), Service()))
+    response = client.post("/api/v1/conversations/analyze-screenshot", files={"image": ("chat.png", png_bytes(), "image/png")})
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "degraded"
+    assert response.json()["website_investigations"] == []

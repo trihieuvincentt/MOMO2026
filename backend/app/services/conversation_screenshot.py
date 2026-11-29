@@ -51,7 +51,8 @@ class ConversationScreenshotService:
         unique = {}
         for raw_url, message_index in candidates:
             try:
-                observation = parse_submitted_url(raw_url if raw_url.startswith("http") else f"https://{raw_url}")
+                raw_url = raw_url if raw_url.lower().startswith(("http://", "https://")) else f"https://{raw_url}"
+                observation = parse_submitted_url(raw_url)
                 if observation.is_local_or_private:
                     raise ValueError("unsafe target")
             except ValueError:
@@ -78,8 +79,13 @@ class ConversationScreenshotService:
             except Exception:
                 report["detected_urls"].append({**entry, "status": "error", "reason": "Website analysis unavailable"})
                 continue
-            report["detected_urls"].append({**entry, "status": "analyzed"})
-            report["website_investigations"].append({"url": entry["url"], "message_indexes": entry["message_indexes"], "result": result})
+            result_status = str(result.get("status", "success")) if isinstance(result, dict) else "success"
+            if result_status in {"unavailable", "error"}:
+                report["detected_urls"].append({**entry, "status": result_status})
+                report["website_investigations"].append({"url": entry["url"], "message_indexes": entry["message_indexes"], "status": result_status, "result": result})
+            else:
+                report["detected_urls"].append({**entry, "status": "analyzed"})
+                report["website_investigations"].append({"url": entry["url"], "message_indexes": entry["message_indexes"], "status": "analyzed", "result": result})
         if len(unique) > MAX_URLS_PER_SCREENSHOT:
             report["limitations"].append("Some valid URLs were skipped because the maximum is 3 URLs per image.")
         return report

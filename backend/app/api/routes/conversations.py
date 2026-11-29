@@ -42,6 +42,9 @@ async def analyze_conversation_screenshot(image: UploadFile = File(...)) -> dict
         if len(image_bytes) > MAX_UPLOAD_BYTES:
             raise HTTPException(status_code=413, detail="Image exceeds the maximum upload size")
         mime_type, _, _ = validate_image_bytes(image_bytes, max_bytes=MAX_UPLOAD_BYTES)
+        declared_mime = (image.content_type or "").lower()
+        if declared_mime not in {"image/png", "image/jpeg"} or declared_mime != mime_type:
+            raise HTTPException(status_code=422, detail="Uploaded image media type does not match its content")
         extractor, service = get_conversation_components()
         if extractor is None:
             extraction = SimpleNamespace(
@@ -51,11 +54,19 @@ async def analyze_conversation_screenshot(image: UploadFile = File(...)) -> dict
                 status="unavailable",
             )
         else:
-            extraction = await run_in_threadpool(
-                extractor.extract,
-                image_bytes,
-                mime_type=mime_type,
-            )
+            try:
+                extraction = await run_in_threadpool(
+                    extractor.extract,
+                    image_bytes,
+                    mime_type=mime_type,
+                )
+            except ValueError as exc:
+                extraction = SimpleNamespace(
+                    messages=[],
+                    indicators=[],
+                    limitations=["Conversation extraction returned an invalid structured response."],
+                    status="degraded",
+                )
         return await run_in_threadpool(service.analyze, extraction)
     except HTTPException:
         raise
