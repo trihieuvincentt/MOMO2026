@@ -84,7 +84,16 @@ Do not use a real banking, login, payment or personal account URL as a test targ
 - PostgreSQL repository cleanup exists, but a recurring scheduler is not configured by this change. Run cleanup through an approved operational schedule before enabling sustained public traffic.
 - No finding or cache hit is a guarantee that a website is safe or unchanged.
 
-## External cache cleanup scheduler
+## Conversation screenshot investigation
+
+The conversation workflow accepts a PNG or JPEG screenshot up to 5 MiB at `POST /api/v1/conversations/analyze-screenshot`. When Gemini is enabled, the backend sends the image to Gemini Vision to structure visible message bubbles, preserve their order, and identify visible URL candidates. The backend then independently normalizes and validates URLs; it never fetches a URL solely because Gemini returned it.
+
+At most three unique valid public URLs are analyzed per image. Additional valid URLs are returned as skipped, while malformed, credentialed, local, private, reserved, or link-local URLs are rejected without navigation. Each URL remains linked to the source message indexes. An individual website-analysis failure does not discard the conversation report or other URL results.
+
+The original screenshot, raw Gemini response, raw HTML, and full visible-page text are not retained in PostgreSQL. The screenshot is held only for the duration of the request and is sent to Gemini when Gemini is enabled. Use synthetic or benign public screenshots for staging tests; never upload screenshots containing passwords, OTPs, payment details, or private conversations.
+
+If Gemini is disabled or unavailable, the endpoint returns a degraded report and does not attempt website analysis from untrusted image data. Website analysis still uses the existing SSRF checks, browser request interception, form/download restrictions, resource limits, cache, and one-analysis-per-process concurrency gate.
+
 
 Run the one-shot cleanup command from the ScamGuard project environment:
 
