@@ -21,7 +21,7 @@ from backend.app.services.request_limits import (
 
 router = APIRouter(prefix="/api/v1/websites", tags=["websites"])
 website_rate_limiter = SlidingWindowRateLimiter(max_requests=20, window_seconds=60)
-website_concurrency_gate = AnalysisConcurrencyGate(max_concurrent=2, wait_seconds=0.25)
+website_concurrency_gate = AnalysisConcurrencyGate(max_concurrent=1, wait_seconds=0.25)
 
 
 class WebsiteAnalysisRequest(BaseModel):

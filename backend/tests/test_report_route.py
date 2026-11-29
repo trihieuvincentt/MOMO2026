@@ -37,7 +37,12 @@ def test_report_endpoint_returns_not_found_for_unknown_case():
     assert response.json()["detail"] == "Case not found"
 
 
-def test_report_endpoint_exposes_unavailable_scanner_limitations():
+def test_report_endpoint_exposes_unavailable_scanner_limitations(monkeypatch):
+    monkeypatch.setenv("REPUTATION_PROVIDER", "disabled")
+    monkeypatch.delenv("VIRUSTOTAL_API_KEY", raising=False)
+    monkeypatch.delenv("URLHAUS_API_KEY", raising=False)
+    monkeypatch.delenv("URLHAUS_AUTH_KEY", raising=False)
+
     case_id = client.post("/api/v1/cases").json()["id"]
     client.post(
         f"/api/v1/cases/{case_id}/evidence",
