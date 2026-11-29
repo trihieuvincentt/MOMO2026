@@ -32,6 +32,7 @@
       <button class="tab" data-tab="url">URL reputation <span>02</span></button>
       <button class="tab" data-tab="website">Website investigation <span>03</span></button>
       <button class="tab" data-tab="ocr">Screenshot OCR <span>04</span></button>
+      <button class="tab" data-tab="conversation">Conversation screenshot <span>05</span></button>
     </nav>
 
     <section id="message-panel" class="tool-panel active" data-panel="message">
@@ -72,6 +73,14 @@
         <label for="ocr-text">Review and edit extracted text</label>
         <textarea id="ocr-text" placeholder="Extracted text will appear here after upload..." maxlength="20000" disabled></textarea>
         <div class="form-footer"><span class="privacy-note">⌁ Nothing is scanned until you confirm.</span><button id="ocr-confirm" class="primary-button" type="button" disabled>Confirm &amp; scan <span>→</span></button></div>
+      </form>
+    </section>
+
+    <section id="conversation-panel" class="tool-panel" data-panel="conversation" hidden>
+      <div class="panel-heading"><div class="icon purple">▣</div><div><p class="kicker">CONVERSATION INVESTIGATION</p><h3>Read the whole conversation signal.</h3><p>Upload a conversation screenshot. Gemini will inspect visible message bubbles, then safely investigate up to three public URLs.</p></div></div>
+      <form id="conversation-form" class="scan-form">
+        <label for="conversation-image-input" class="drop-zone"><span class="upload-icon">↑</span><strong>Choose a PNG or JPEG conversation screenshot</strong><small>Maximum 5 MiB · up to 3 valid URLs are investigated automatically</small><input id="conversation-image-input" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" required></label>
+        <div class="form-footer"><span class="privacy-note">⌁ Image is sent to Gemini when enabled and is not retained by ScamGuard.</span><button id="conversation-submit" class="primary-button" type="submit">Analyze conversation <span>→</span></button></div>
       </form>
     </section>
 

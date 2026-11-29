@@ -9,6 +9,8 @@ const websiteForm = document.querySelector('#website-form');
 const websiteInput = document.querySelector('#website-input');
 const brandInput = document.querySelector('#brand-input');
 const forceWebsite = document.querySelector('#website-force');
+const conversationForm = document.querySelector('#conversation-form');
+const conversationImageInput = document.querySelector('#conversation-image-input');
 
 function showError(message) {
   resultBox.innerHTML = `<div class="result-body"><div class="result-section"><h4>Request error</h4><p>${escapeHtml(message)}</p></div></div>`;
@@ -65,6 +67,34 @@ async function investigateWebsite(url, brands) {
     renderWebsiteResult(data);
   } catch (error) { showError(error.message); }
 }
+async function analyzeConversationScreenshot(file) {
+  if (!file) return showError('Choose a conversation screenshot before analyzing.');
+  if (file.size > 5 * 1024 * 1024) return showError('Image exceeds the maximum upload size.');
+  setLoading('Reading conversation bubbles and checking linked URLs…');
+  const form = new FormData(); form.append('image', file);
+  try {
+    const data = await requestJson('/api/v1/conversations/analyze-screenshot', {method:'POST', body:form});
+    renderConversationResult(data);
+  } catch (error) { showError(error.message); }
+}
+function renderConversationResult(data) {
+  const messages = Array.isArray(data.messages) ? data.messages : [];
+  const urls = Array.isArray(data.detected_urls) ? data.detected_urls : [];
+  const websites = Array.isArray(data.website_investigations) ? data.website_investigations : [];
+  const messageHtml = messages.map((message) => {
+    const findings = Array.isArray(message.findings) ? message.findings : [];
+    const findingHtml = findings.map((finding) => `<div class="finding"><strong>${escapeHtml(finding.category || 'indicator')} · ${escapeHtml(finding.severity || 'unknown')}</strong><small>${escapeHtml(finding.description || '')}</small></div>`).join('');
+    return `<div class="finding"><strong>Message ${escapeHtml(message.index)} · ${escapeHtml(message.sender || 'Unknown sender')}</strong><small>${escapeHtml(message.text || '')}</small>${findingHtml}</div>`;
+  }).join('') || '<p>No message text was extracted.</p>';
+  const urlHtml = urls.map((item) => `<li><strong>${escapeHtml(item.status)}</strong>: ${escapeHtml(item.url)} · message ${escapeHtml((item.message_indexes || []).join(', '))}${item.reason ? ` · ${escapeHtml(item.reason)}` : ''}</li>`).join('') || '<li>No URLs detected.</li>';
+  const websiteHtml = websites.map((item) => {
+    const result = item.result || {};
+    const fusion = result.fusion || {};
+    return `<div class="finding"><strong>${escapeHtml(item.url)} · ${escapeHtml(fusion.category || 'unknown')} · ${escapeHtml(fusion.score ?? 0)}/100</strong><small>${escapeHtml((fusion.reasons || []).map((reason) => reason.description).join(' ') || 'Website investigation completed.')}</small></div>`;
+  }).join('') || '<p>No linked website investigations were completed.</p>';
+  const limitations = (data.limitations || []).map((item) => `<li>${escapeHtml(item)}</li>`).join('');
+  resultBox.innerHTML = `<div class="result-header"><strong>Conversation investigation</strong><span class="risk-badge">${escapeHtml(data.status || 'complete')}</span></div><div class="result-body"><div class="result-section"><h4>Conversation</h4>${messageHtml}</div><div class="result-section"><h4>Detected URLs</h4><ul>${urlHtml}</ul></div><div class="result-section"><h4>Linked website investigations</h4>${websiteHtml}</div>${limitations ? `<div class="result-section"><h4>Limitations</h4><ul>${limitations}</ul></div>` : ''}</div>`;
+}
 async function scanMessage(text) {
   if (!text.trim()) return showError('Enter or confirm message text before scanning.');
   setLoading('Analyzing message…');
@@ -93,6 +123,7 @@ websiteForm.addEventListener('submit', (event) => { event.preventDefault(); inve
 ocrForm.addEventListener('submit', (event) => event.preventDefault());
 document.querySelector('#image-input').addEventListener('change', (event) => { if (event.target.files[0]) extractOcr(event.target.files[0]); });
 ocrConfirm.addEventListener('click', () => scanMessage(ocrText.value));
+conversationForm.addEventListener('submit', (event) => { event.preventDefault(); analyzeConversationScreenshot(conversationImageInput.files[0]); });
 document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => {
   document.querySelectorAll('.tab').forEach((item) => item.classList.toggle('active', item === tab));
   document.querySelectorAll('.tool-panel').forEach((panel) => { const active = panel.dataset.panel === tab.dataset.tab; panel.hidden = !active; panel.classList.toggle('active', active); });
