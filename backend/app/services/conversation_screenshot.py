@@ -1,13 +1,12 @@
 import re
 from collections.abc import Callable
-from urllib.parse import urlsplit
 
 from backend.app.schemas.message import MessageScanRequest
 from backend.app.services.message_scanner import analyze_message
 from backend.app.services.url_scanner import parse_submitted_url
 
 MAX_URLS_PER_SCREENSHOT = 3
-_URL_CANDIDATE = re.compile(r"(?:(?:https?://)|(?:www\.))[^^\s<>\"']+", re.IGNORECASE)
+_URL_CANDIDATE = re.compile(r"(?:https?://|www\.)[^\s<>\"']+", re.IGNORECASE)
 
 
 class ConversationScreenshotService:

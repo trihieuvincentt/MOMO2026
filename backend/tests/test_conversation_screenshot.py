@@ -67,6 +67,17 @@ def test_service_preserves_message_findings_and_isolates_website_failures():
     assert "provider details" not in str(report)
 
 
+def test_service_extracts_https_url_from_message_text_when_gemini_declares_none():
+    calls = []
+    report = ConversationScreenshotService(
+        website_analyze=lambda url: calls.append(url) or {"fusion": {"category": "no_known_signal_found", "score": 0}}
+    ).analyze(extraction(["Bạn có thể truy cập vào đây nhé: https://choigamedonclub.vip/"]))
+
+    assert calls == ["https://choigamedonclub.vip/"]
+    assert report["detected_urls"][0]["url"] == "https://choigamedonclub.vip/"
+    assert report["detected_urls"][0]["status"] == "analyzed"
+
+
 def test_service_adds_high_caution_assessment_for_unsolicited_gambling_login_link():
     extraction_result = SimpleNamespace(
         status="success",
