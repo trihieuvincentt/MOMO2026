@@ -1,0 +1,79 @@
+from types import SimpleNamespace
+
+from backend.app.services.conversation_screenshot import ConversationScreenshotService
+
+
+def extraction(messages):
+    return SimpleNamespace(
+        status="success",
+        messages=[SimpleNamespace(index=index, sender="Person A", text=text, urls=[]) for index, text in enumerate(messages)],
+        indicators=[],
+        limitations=[],
+    )
+
+
+def test_service_analyzes_three_unique_safe_urls_and_marks_later_urls_skipped():
+    calls = []
+
+    def website_analyze(url):
+        calls.append(url)
+        return {"snapshot": {"final_url": url}, "fusion": {"category": "caution"}}
+
+    report = ConversationScreenshotService(website_analyze=website_analyze).analyze(
+        extraction([
+            "First https://example.com/ and https://example.org/?a=1",
+            "Duplicate https://example.com/ and fourth https://example.net/",
+            "Fifth https://iana.org/",
+        ])
+    )
+
+    assert calls == ["https://example.com/", "https://example.org/?a=1", "https://example.net/"]
+    assert [item["status"] for item in report["detected_urls"]] == ["analyzed", "analyzed", "analyzed", "skipped"]
+    assert report["detected_urls"][3]["reason"] == "Maximum 3 URLs per image"
+    assert report["detected_urls"][0]["message_indexes"] == [0, 1]
+    assert len(report["website_investigations"]) == 3
+
+
+def test_service_rejects_unsafe_urls_without_calling_website_analysis():
+    calls = []
+    report = ConversationScreenshotService(website_analyze=lambda url: calls.append(url)).analyze(
+        extraction([
+            "http://127.0.0.1/admin https://user:pass@example.com/login not-a-url",
+            "https://example.com/",
+        ])
+    )
+
+    assert calls == ["https://example.com/"]
+    statuses = {item["url"]: item["status"] for item in report["detected_urls"]}
+    assert statuses["http://127.0.0.1/admin"] == "invalid"
+    assert statuses["https://user:pass@example.com/login"] == "invalid"
+    assert statuses["https://example.com/"] == "analyzed"
+
+
+def test_service_preserves_message_findings_and_isolates_website_failures():
+    def website_analyze(url):
+        if "bad.example" in url:
+            raise RuntimeError("provider details must not escape")
+        return {"snapshot": {"final_url": url}}
+
+    report = ConversationScreenshotService(website_analyze=website_analyze).analyze(
+        extraction(["Pay a verification fee at https://bad.example/", "Try https://example.com/"])
+    )
+
+    assert report["messages"][0]["findings"]
+    assert report["detected_urls"][0]["status"] == "error"
+    assert report["detected_urls"][0]["reason"] == "Website analysis unavailable"
+    assert report["website_investigations"][0]["url"] == "https://example.com/"
+    assert "provider details" not in str(report)
+
+
+def test_service_does_not_analyze_when_extraction_is_degraded():
+    calls = []
+    degraded = extraction(["https://example.com/"])
+    degraded.status = "unavailable"
+
+    report = ConversationScreenshotService(website_analyze=lambda url: calls.append(url)).analyze(degraded)
+
+    assert calls == []
+    assert report["status"] == "degraded"
+    assert report["website_investigations"] == []
