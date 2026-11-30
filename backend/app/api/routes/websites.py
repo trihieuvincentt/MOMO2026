@@ -116,6 +116,23 @@ async def analyze_website(request: WebsiteAnalysisRequest, http_request: Request
             headers={"Retry-After": str(exc.retry_after_seconds)},
         ) from exc
     except BrowserSnapshotError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "website_category": {"primary": "unknown", "secondary": [], "confidence": 0.0, "evidence": []},
+            "security_assessment": {
+                "verdict": "INCONCLUSIVE",
+                "risk_score": 0,
+                "risk_level": "LOW",
+                "confidence": "low",
+                "explanation": "The website could not be retrieved, so its security status is inconclusive.",
+                "unknowns": [str(exc)],
+            },
+            "policy_flags": [],
+            "investigation_coverage": {
+                "domain_analysis": "error", "redirect_analysis": "error",
+                "reputation": "not_checked", "visual_analysis": "not_checked", "form_analysis": "not_checked",
+            },
+            "findings": [],
+            "reason": "Website content could not be retrieved.",
+        }
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

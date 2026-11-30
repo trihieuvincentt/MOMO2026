@@ -48,8 +48,9 @@ class WebsiteInvestigationService:
         )
         risk_assessment = fusion_to_risk_assessment(fusion)
         website_category = (visual.site_type if visual and visual.status == "success" else "unknown")
+        reputation_failed = any("reputation lookup failed" in limitation.lower() for limitation in links.limitations)
         coverage = {
-            "reputation": "detected" if any(item.reputation_matched for item in links.links) else "not_detected",
+            "reputation": "error" if reputation_failed else ("detected" if any(item.reputation_matched for item in links.links) else "not_detected"),
             "visual_analysis": "completed" if visual and visual.status == "success" else ("error" if visual and visual.status == "degraded" else "not_checked"),
             "form_analysis": "detected" if content.forms else "not_detected",
             "domain_analysis": "detected" if any(item.indicators for item in links.links) else "not_detected",
@@ -106,7 +107,11 @@ class WebsiteInvestigationService:
     def _assessment_findings(fusion, affected_url: str) -> list[dict]:
         findings = []
         for reason in fusion.reasons:
-            category = "suspicious_form_behavior" if reason.evidence_source in {"visual_analysis", "content_extraction"} else "suspicious_domain"
+            category = (
+                "malicious_reputation_match" if reason.evidence_source == "reputation_provider"
+                else "suspicious_form_behavior" if reason.evidence_source in {"visual_analysis", "content_extraction"}
+                else "suspicious_domain"
+            )
             findings.append({
                 "category": category,
                 "severity": reason.severity,
