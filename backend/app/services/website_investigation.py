@@ -5,6 +5,7 @@ from backend.app.services.content_extractor import extract_website_content
 from backend.app.services.evidence_fusion import EvidenceFusionService
 from backend.app.services.fusion_risk_adapter import fusion_to_risk_assessment
 from backend.app.services.link_analyzer import analyze_links
+from backend.app.services.website_assessment import assess_website
 
 
 class WebsiteInvestigationService:
@@ -46,6 +47,20 @@ class WebsiteInvestigationService:
             reputation_matches=sum(1 for item in links.links if item.reputation_matched),
         )
         risk_assessment = fusion_to_risk_assessment(fusion)
+        website_category = (visual.site_type if visual and visual.status == "success" else "unknown")
+        coverage = {
+            "reputation": "detected" if any(item.reputation_matched for item in links.links) else "not_detected",
+            "visual_analysis": "completed" if visual and visual.status == "success" else ("error" if visual and visual.status == "degraded" else "not_checked"),
+            "form_analysis": "detected" if content.forms else "not_detected",
+            "domain_analysis": "detected" if any(item.indicators for item in links.links) else "not_detected",
+            "redirect_analysis": "detected" if len(snapshot.redirect_chain) > 1 else "not_detected",
+        }
+        assessment = assess_website(
+            category=website_category,
+            category_confidence=1.0 if website_category != "unknown" else 0.0,
+            findings=self._assessment_findings(fusion, snapshot.final_url),
+            coverage=coverage,
+        )
         content_payload = self._serialize(content)
         # Keep extracted metadata for reuse, but do not retain full rendered page text.
         content_payload.pop("visible_text", None)
@@ -62,6 +77,12 @@ class WebsiteInvestigationService:
             "visual": self._serialize(visual),
             "fusion": self._serialize(fusion),
             "risk_assessment": self._serialize(risk_assessment),
+            "website_category": self._serialize(assessment.website_category),
+            "security_assessment": self._serialize(assessment.security_assessment),
+            "policy_flags": assessment.policy_flags,
+            "investigation_coverage": assessment.investigation_coverage,
+            "assessment_findings": self._serialize(assessment.findings),
+            "assessment_reason": assessment.reason,
             "analysis_context": {"claimed_brands": brands},
             "cache_hit": False,
         }
@@ -80,6 +101,21 @@ class WebsiteInvestigationService:
                 {"visual": payload["visual"], "content": payload["content"], "links": payload["links"], "fusion": payload["fusion"]},
             )
         return payload
+
+    @staticmethod
+    def _assessment_findings(fusion, affected_url: str) -> list[dict]:
+        findings = []
+        for reason in fusion.reasons:
+            category = "suspicious_form_behavior" if reason.evidence_source in {"visual_analysis", "content_extraction"} else "suspicious_domain"
+            findings.append({
+                "category": category,
+                "severity": reason.severity,
+                "confidence": 0.8 if reason.severity == "high" else 0.6,
+                "evidence_source": reason.evidence_source,
+                "description": reason.description,
+                "affected_url": affected_url,
+            })
+        return findings
 
     @staticmethod
     def _deterministic_context(content, links) -> str:
