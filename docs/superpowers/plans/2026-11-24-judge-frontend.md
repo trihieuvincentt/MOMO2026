@@ -158,4 +158,4 @@ Start the app using the project run path and verify `GET /`, `/health`, and the 
 
 - [ ] **Step 3: Commit any documentation-only measurement update**
 
-Only record actual measurements; do not claim PaddleOCR on Render when `OCR_ENGINE=gemini_vision` is configured.
+Only record actual measurements for the configured Gemini Vision OCR path.

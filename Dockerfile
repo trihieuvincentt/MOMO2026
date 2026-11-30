@@ -2,8 +2,7 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    UV_LINK_MODE=copy \
-    OCR_ENGINE=paddleocr
+    UV_LINK_MODE=copy
 
 WORKDIR /app
 
@@ -13,7 +12,7 @@ RUN apt-get update \
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.4 /uv /uvx /bin/
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev --extra ocr --extra browser
+RUN uv sync --locked --no-dev --extra browser
 RUN uv run --no-sync playwright install --with-deps chromium
 
 COPY backend ./backend

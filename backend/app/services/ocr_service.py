@@ -1,5 +1,4 @@
 import io
-import logging
 from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
@@ -8,8 +7,6 @@ _ALLOWED_FORMATS = {
     "PNG": ("image/png", b"\x89PNG\r\n\x1a\n"),
     "JPEG": ("image/jpeg", b"\xff\xd8\xff"),
 }
-
-logger = logging.getLogger(__name__)
 
 
 def validate_image_bytes(
@@ -39,27 +36,12 @@ def validate_image_bytes(
     return mime_type, width, height
 
 
-def _extract_result(engine, image_path: Path, language_hint: str | None):
-    result = engine.extract(image_path, language_hint)
-    if isinstance(result, dict):
-        return str(result.get("text", "")), list(result.get("warnings", []))
-    return str(result.text), list(getattr(result, "warnings", []))
-
-
-def _extract_gemini(engine, image_bytes: bytes, language_hint: str | None):
-    result = engine.extract(image_bytes, language_hint)
-    if isinstance(result, dict):
-        return str(result.get("text", "")), list(result.get("warnings", []))
-    return str(result.text), list(getattr(result, "warnings", []))
-
-
 def extract_text_from_image(
     image_bytes: bytes,
     *,
     filename: str,
     language_hint: str | None,
     temp_dir: Path,
-    paddle_engine,
     gemini_engine,
     image_validator=validate_image_bytes,
 ):
@@ -67,47 +49,33 @@ def extract_text_from_image(
 
     from backend.app.schemas.ocr import OCRExtraction, OCRSource, OCRStatus
 
-    from backend.app.schemas.ocr import OCRExtraction, OCRSource, OCRStatus
-
-    mime_type, _, _ = image_validator(image_bytes)
-    temp_dir.mkdir(parents=True, exist_ok=True)
-    suffix = ".jpg" if mime_type == "image/jpeg" else ".png"
-    temp_path = temp_dir / f"ocr-{uuid4().hex}{suffix}"
-    try:
-        temp_path.write_bytes(image_bytes)
-        try:
-            text, warnings = _extract_result(paddle_engine, temp_path, language_hint)
-            source = OCRSource.PADDLEOCR
-            notice = None
-            status = OCRStatus.SUCCESS
-        except Exception as exc:
-            detail = str(exc).replace("\r", " ").replace("\n", " ")[:240]
-            logger.warning(
-                "PaddleOCR unavailable: error_type=%s error_detail=%s",
-                type(exc).__name__,
-                detail,
-            )
-            if gemini_engine is None:
-                return OCRExtraction(
-                    id=f"ocr-{uuid4().hex[:12]}",
-                    extracted_text="",
-                    warnings=["OCR engine unavailable. Enter or paste the text manually."],
-                    status=OCRStatus.UNAVAILABLE,
-                    ocr_source=OCRSource.NONE,
-                )
-            text, warnings = _extract_gemini(gemini_engine, image_bytes, language_hint)
-            source = OCRSource.GEMINI_VISION
-            notice = "PaddleOCR was unavailable; this image was sent to Gemini for text extraction."
-            status = OCRStatus.SUCCESS
-        if not text.strip():
-            warnings.append("No readable text was extracted. Enter or paste the text manually.")
+    image_validator(image_bytes)
+    extraction_id = f"ocr-{uuid4().hex[:12]}"
+    if gemini_engine is None:
         return OCRExtraction(
-            id=f"ocr-{uuid4().hex[:12]}",
-            extracted_text=text,
-            warnings=warnings,
-            status=status,
-            ocr_source=source,
-            provider_notice=notice,
+            id=extraction_id,
+            extracted_text="",
+            warnings=["Gemini Vision OCR is unavailable. Enter or paste the text manually."],
+            status=OCRStatus.UNAVAILABLE,
+            ocr_source=OCRSource.NONE,
         )
-    finally:
-        temp_path.unlink(missing_ok=True)
+
+    result = gemini_engine.extract(image_bytes, language_hint)
+    if isinstance(result, dict):
+        text = str(result.get("text", ""))
+        warnings = list(result.get("warnings", []))
+        notice = result.get("provider_notice")
+    else:
+        text = str(result.text)
+        warnings = list(getattr(result, "warnings", []))
+        notice = getattr(result, "provider_notice", None)
+    if not text.strip():
+        warnings.append("No readable text was extracted. Enter or paste the text manually.")
+    return OCRExtraction(
+        id=extraction_id,
+        extracted_text=text,
+        warnings=warnings,
+        status=OCRStatus.SUCCESS,
+        ocr_source=OCRSource.GEMINI_VISION,
+        provider_notice=notice or "This image was sent to Gemini for text extraction only.",
+    )

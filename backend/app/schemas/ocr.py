@@ -4,7 +4,6 @@ from pydantic import BaseModel, Field
 
 
 class OCRSource(StrEnum):
-    PADDLEOCR = "paddleocr"
     GEMINI_VISION = "gemini_vision"
     NONE = "none"
 

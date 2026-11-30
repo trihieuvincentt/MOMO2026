@@ -50,7 +50,7 @@ AI is a core value-producing component: deterministic parsers and reputation/OCR
 
 - MVP consists of seven capabilities described in Sections 6–12.
 - Gemini is the proposed language-model API for message analysis, grounded investigation, explanation, and Advisor behavior; it is not merely an optional chatbot.
-- The user chose a separate OCR stage rather than sending the screenshot directly to Gemini. PaddleOCR is the proposed local OCR implementation; Vietnamese and English support must be tested before treating it as a supported guarantee.
+- The user chose a separate OCR stage using Gemini Vision for image text extraction; Vietnamese and English support must be tested before treating them as a supported guarantee.
 - OCR text should be shown for user review/correction before analysis.
 - Risk aggregation should be transparent and rule-based, not a model-invented probability.
 - URL reputation lookup may use a trusted provider; demo fixtures are acceptable only when clearly labeled.
@@ -173,10 +173,10 @@ Extract text from a user-provided screenshot so the user can inspect/correct it 
 - Reject unsupported, corrupt, empty, or oversized images with a clear message.
 
 ### Processing
-- Run OCR as a separate backend component, initially PaddleOCR if a proof-of-fit confirms installation, deployment footprint, license, and Vietnamese/English quality.
+- Run OCR as a separate backend component using Gemini Vision. The OCR request must validate the image, send it only to the configured Gemini provider, and expose provider availability explicitly.
 - The OCR proof-of-fit must run on the target public deployment environment (Render or the selected alternative) and record startup time, memory usage, model download behavior, and failure modes.
 - Validate Vietnamese, English, mixed-language, blurry, and small-text screenshots. Language support is a tested capability, not an assumption.
-- If PaddleOCR fails or is unavailable, Gemini Vision may be used as an explicit fallback for text extraction only. The UI must show `ocr_source` as `paddleocr` or `gemini_vision` and indicate when the image is sent to Gemini.
+- OCR uses Gemini Vision for image text extraction and reports `ocr_source` as `gemini_vision`. The UI must indicate when an image is sent to Gemini.
 - Gemini Vision fallback must return extracted text plus uncertainty notes; the user must review/edit the text before Message Scanner analysis.
 - Return extracted text and, if available, confidence/region data. Do not silently analyze OCR output before the user has had the opportunity to review it.
 - Provide a manual text-entry fallback when OCR fails or returns too little text.
@@ -323,7 +323,7 @@ These are intentionally not settled as part of this product specification:
 - Final frontend/backend framework and hosting provider.
 - Whether cases persist in PostgreSQL or remain session-scoped for the MVP.
 - Which URL reputation provider is available and its quota/cost/terms.
-- PaddleOCR version/model configuration and deployment footprint.
+- Gemini Vision OCR provider configuration and deployment footprint.
 - Gemini model/version, schema strategy, quotas, and cost controls.
 - Whether to use Qdrant/embedding API or simpler retrieval for the curated knowledge base.
 - Detailed scanner rules, risk thresholds, test cases, and ownership by team member.

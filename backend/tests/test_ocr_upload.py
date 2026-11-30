@@ -10,7 +10,7 @@ client = TestClient(app)
 
 def test_ocr_endpoint_runs_extraction_in_threadpool(monkeypatch):
     seen = []
-    monkeypatch.setattr(ocr_routes, "get_ocr_engines", lambda: (object(), None))
+    monkeypatch.setattr(ocr_routes, "get_ocr_engine", lambda: object())
 
     def run_in_threadpool(function, *args, **kwargs):
         seen.append(function.__name__)
@@ -24,7 +24,7 @@ def test_ocr_endpoint_runs_extraction_in_threadpool(monkeypatch):
     Image.new("RGB", (4, 4), "white").save(buffer, format="PNG")
 
     async def fake_extract(*args, **kwargs):
-        return OCRExtraction(id="ocr-1", extracted_text="ok", status=OCRStatus.SUCCESS, ocr_source=OCRSource.PADDLEOCR)
+        return OCRExtraction(id="ocr-1", extracted_text="ok", status=OCRStatus.SUCCESS, ocr_source=OCRSource.GEMINI_VISION)
 
     monkeypatch.setattr(ocr_routes, "extract_text_from_image", fake_extract)
     response = client.post("/api/v1/ocr/extract", files={"image": ("x.png", buffer.getvalue(), "image/png")})

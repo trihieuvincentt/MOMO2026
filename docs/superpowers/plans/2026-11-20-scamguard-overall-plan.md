@@ -6,7 +6,7 @@
 
 **Architecture:** A public HTTPS React/TypeScript frontend calls a public FastAPI backend. Backend owns validation, OCR, scanner orchestration, Gemini Investigation Engine calls, deterministic risk aggregation, report assembly, reputation-provider integration, session/case isolation, rate limits, and optional persistence/RAG. Shared Pydantic contracts preserve evidence provenance from ingestion through report. No arbitrary URL fetching is permitted. Development may run locally, but the submitted system must run on managed public infrastructure and must not depend on developer-local files or services.
 
-**Tech Stack:** Proposed baseline: Python 3.12+, FastAPI, Pydantic, pytest; React + TypeScript + Vite, Vitest; PaddleOCR (proof-of-fit required); Gemini API behind adapter; PostgreSQL/Redis optional for public case/rate-limit state; Qdrant optional. Confirm hosting, domain, provider quotas, and deployment target before implementation.
+**Tech Stack:** Proposed baseline: Python 3.12+, FastAPI, Pydantic, pytest; React + TypeScript + Vite, Vitest; Gemini Vision OCR; Gemini API behind adapter; PostgreSQL/Redis optional for public case/rate-limit state; Qdrant optional. Confirm hosting, domain, provider quotas, and deployment target before implementation.
 
 **Spec:** `../specs/2026-11-20-scamguard-mvp-design.md`
 
@@ -44,7 +44,7 @@ The individual plans are independently testable; execute in this dependency orde
 1. **Foundation and shared contracts** — create backend/frontend skeleton, configuration, schemas, health route, test harness, and public-deployment configuration boundaries. This is a prerequisite task in this plan, not a separate feature plan.
 2. **Message Scanner** — establish normalized Finding and scanner contracts.
 3. **URL Scanner** — implement parsing and reputation adapter without fetching submitted pages.
-4. **Screenshot OCR** — run PaddleOCR proof-of-fit; expose editable extraction flow.
+4. **Screenshot OCR** — use Gemini Vision for validated, user-reviewable text extraction.
 5. **Investigation Case** — aggregate evidence and scanner outputs, preserving provenance and anonymous case isolation.
 6. **Gemini Investigation Engine** — interpret structured evidence and produce schema-validated, evidence-grounded explanations and supported cross-item findings.
 7. **Explainable Risk Assessment** — deterministic policy over validated findings.
