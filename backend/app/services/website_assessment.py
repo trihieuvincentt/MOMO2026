@@ -48,7 +48,16 @@ def assess_website(
     normalized_category = category.strip().lower().replace(" ", "_") or "unknown"
     if normalized_category not in _CATEGORIES:
         normalized_category = "unknown"
+        category_confidence = 0.0
     parsed_findings = [item if isinstance(item, ThreatFinding) else ThreatFinding.model_validate(item) for item in findings]
+    deduplicated: list[ThreatFinding] = []
+    seen_findings: set[tuple[str, str, str]] = set()
+    for finding in parsed_findings:
+        key = (finding.category, finding.description, finding.affected_url)
+        if key not in seen_findings:
+            seen_findings.add(key)
+            deduplicated.append(finding)
+    parsed_findings = deduplicated
     coverage_map = dict(coverage or {})
     unknowns = [
         f"{module} check returned {status}."

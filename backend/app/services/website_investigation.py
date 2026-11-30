@@ -59,7 +59,7 @@ class WebsiteInvestigationService:
         assessment = assess_website(
             category=website_category,
             category_confidence=1.0 if website_category != "unknown" else 0.0,
-            findings=self._assessment_findings(fusion, snapshot.final_url),
+            findings=self._assessment_findings(fusion, snapshot.final_url, links),
             coverage=coverage,
         )
         content_payload = self._serialize(content)
@@ -104,7 +104,7 @@ class WebsiteInvestigationService:
         return payload
 
     @staticmethod
-    def _assessment_findings(fusion, affected_url: str) -> list[dict]:
+    def _assessment_findings(fusion, affected_url: str, links) -> list[dict]:
         findings = []
         for reason in fusion.reasons:
             category = (
@@ -118,7 +118,7 @@ class WebsiteInvestigationService:
                 "confidence": 0.8 if reason.severity == "high" else 0.6,
                 "evidence_source": reason.evidence_source,
                 "description": reason.description,
-                "affected_url": affected_url,
+                "affected_url": next((item.url for item in links.links if reason.evidence_source == "reputation_provider" and item.reputation_matched), affected_url),
             })
         return findings
 
